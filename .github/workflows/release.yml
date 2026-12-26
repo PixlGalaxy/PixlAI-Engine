@@ -2,9 +2,11 @@ name: Release
 
 # Pushing a tag vX.Y.Z publishes that version to npm (with provenance) and makes a GitHub release with its CHANGELOG
 # section. Make the tag with `npm version <patch|minor|major>`: it bumps package.json, writes src/version.ts and tags.
+# Run by hand, it only checks that npm accepts this workflow as the package's trusted publisher: nothing is published.
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
 
 permissions:
   contents: write # the GitHub release
@@ -23,6 +25,7 @@ jobs:
           cache: npm
 
       - name: The tag, package.json and ENGINE_VERSION agree
+        if: github.event_name == 'push'
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           PKG="$(node -p "require('./package.json').version")"
@@ -36,20 +39,26 @@ jobs:
       - run: npm test
       - run: npm run build
 
+      - name: npm accepts this workflow (nothing is published)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npm publish --dry-run --loglevel verbose 2>&1 | tee publish.log
+          grep -q 'oidc Successfully retrieved' publish.log || { echo '::error::npm did not accept this workflow: see the "oidc" lines above'; exit 1; }
+
       - name: Publish to npm
-        # With trusted publishing set up on npmjs.com no token is needed; otherwise the NPM_TOKEN secret is used.
+        if: github.event_name == 'push'
+        # Trusted publishing, set up on npmjs.com: no token. The "oidc" lines of the log say why npm refuses it.
         # A version already on npm (published by hand, as the first one was) is left alone: only the release is made.
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           if [ "$(npm view "pixlai-engine@$TAG" version 2>/dev/null)" = "$TAG" ]; then
             echo "pixlai-engine@$TAG is already on npm"
           else
-            npm publish
+            npm publish --loglevel verbose
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: GitHub release with the changelog
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
