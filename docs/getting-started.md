@@ -229,7 +229,7 @@ function onEvent(event: EngineEvent) {
       console.log(`[approval] ${event.approval.summary} (id ${event.approval.id})`);
       break;
     case 'interrupted':
-      console.log('\n[answer cut short by a correction from the user]');
+      console.log('\n[connection dropped, retrying]');
       break;
     case 'plan':
       if (event.title) console.log(`Plan: ${event.title}`);

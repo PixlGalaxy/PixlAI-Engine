@@ -129,7 +129,8 @@ With a `workspace`, the files pack adds `files_list`, `files_read`, `files_write
 adds `rag_list`, `rag_create`, `rag_add`, `rag_search`, `rag_ask` and `rag_delete`
 (see [Workspace, files and RAG](docs/workspace-and-rag.md)). A `sandbox` adds `code_run`; `search` and `fetcher`
 add `web_search`, `web_fetch` and `web_download`; a `browser` adds the `browser_*` tools
-(see [Code, web and browser](docs/code-web-browser.md)).
+(see [Code, web and browser](docs/code-web-browser.md)). `displays: ['html']` adds `show_html`, an interactive page
+in the conversation.
 
 Every tool schema travels with every model call. With many tools, set `lazyToolGroups: true`: the model gets the
 tools without a group plus `tools_load`, and a list of groups to load when a task needs them. The engine's packs come
@@ -162,8 +163,8 @@ engine picks it up:
 
 - before every model call and after every tool batch, as a separate user message with an explicit marker the
   system prompt vouches for;
-- if it arrives while the model is writing, that generation is cut short, the partial text is kept as context,
-  and the model starts again with the correction (`interrupted` event);
+- if it arrives while the model is writing, the answer is never cut: the steer is applied before the next model
+  call or, after a final answer, the run goes on to answer it;
 - tools that are already running are never killed.
 
 `steer_applied` is emitted for each one. Steers that arrive after the final answer stay in the store for the
