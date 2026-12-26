@@ -32,7 +32,7 @@ const sendEmail = defineTool<{ to: string; body: string }>({
 | `description` | `string` | Shown to the model. Say when to use the tool and what it returns. |
 | `parameters` | `JsonSchema` | JSON Schema of the arguments (`type: 'object'` with `properties` and `required`) |
 | `sideEffect` | `'none' \| 'external'` | `external` means the action leaves the user's own workspace and cannot be undone (sending, submitting, deleting remote data). Each call waits for the user's approval. `none` runs freely. |
-| `untrusted` | `boolean` (optional) | The result comes from a third party. It is wrapped in `<untrusted_content>` and the model is told to treat it as data. |
+| `untrusted` | `boolean` (optional) | The result comes from a third party. It, and any error the tool throws, is wrapped in `<untrusted_content>` and the model is told to treat it as data. |
 | `parallelSafe` | `boolean` (optional) | Read-only and independent of other calls: may run at the same time as neighbouring safe calls |
 | `mainAgentOnly` | `boolean` (optional) | Never offered to subagents |
 | `gate` | `(args, ctx) => Promise<'run' | 'approve' | { refuse: string }>` (optional) | Per-call decision before running: `approve` waits for the user like an external tool, `refuse` fails with the message. `ctx` has `user`, `runKind`, `host`, `browser`, `browserPolicy`. The browser pack uses it ([Code, web and browser](code-web-browser.md)). |
@@ -89,7 +89,7 @@ const listRepos = defineTool({
 
 ## Errors and timeouts
 
-- If `run` throws (or rejects), the model receives `{"error": "<message>"}` as the tool result (message cut to 600 characters) and the call is marked `error`. The run continues, so the model can fix its arguments or try something else. Throw with a message the model can act on.
+- If `run` throws (or rejects), the model receives `{"error": "<message>"}` as the tool result (message cut to 600 characters) and the call is marked `error`. The run continues, so the model can fix its arguments or try something else. Throw with a message the model can act on. For a tool with `untrusted: true` that JSON arrives inside `<untrusted_content>`, like its results.
 - Unknown tool names also return an error that lists the available tools.
 - Each call gets `limits.toolTimeoutMs` (default 60 seconds), counted from when `run` starts (not including the approval wait). On timeout the model receives `{"error":"Timed out after 60s"}` and `ctx.signal` aborts. Honour `ctx.signal`, or the work keeps running unseen in the background. A tool that legitimately takes minutes (downloads, indexing) sets its own `timeoutMs`.
 - If the run is cancelled, the call ends with `{"error":"Skipped: the run was cancelled"}`.

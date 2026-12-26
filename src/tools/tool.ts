@@ -121,6 +121,7 @@ export interface Tool<Args extends Record<string, unknown> = Record<string, unkn
   /**
    * Results come from somewhere a third party controls (web pages, emails,
    * third-party documents): they are wrapped so the model treats them as data.
+   * So are the errors the tool throws, which can quote that content.
    */
   untrusted?: boolean;
   /** Never offered to subagents (e.g. scheduling, memory writes). */

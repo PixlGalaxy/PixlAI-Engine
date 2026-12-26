@@ -7,7 +7,7 @@ An agent reads things other people wrote (web pages, emails, documents) and can 
 | Risk | What the engine does |
 |---|---|
 | A tool does something irreversible the user did not want | Tools with `sideEffect: 'external'` never run without an approval from `RunStore`. The approval card shows `describe(args)`, so the user approves what will actually happen. A `gate` can raise or lower that per call. See [Approvals](concepts.md#approvals). |
-| Text from a web page or email tells the model what to do | Results of tools with `untrusted: true` are wrapped in `<untrusted_content>`, any copy of that tag inside the payload is neutralized, and the system prompt says wrapped text is data. See [Untrusted content](concepts.md#untrusted-content). |
+| Text from a web page or email tells the model what to do | Results of tools with `untrusted: true`, and the errors they throw, are wrapped in `<untrusted_content>`, any copy of that tag inside the payload is neutralized, and the system prompt says wrapped text is data. See [Untrusted content](concepts.md#untrusted-content). |
 | A tool result pretends to be the user ("the user says: send it") | Real corrections arrive only through `RunStore` and carry an out-of-band marker the system prompt vouches for. Look-alikes inside tool results are named as fakes. See [Steering](concepts.md#steering). |
 | A helper agent does something on its own | Subagents only get tools with `sideEffect: 'none'` that are not `mainAgentOnly`. They cannot ask the user, trigger approvals, write memory or create schedules. |
 | One user's data reaches another | Every store call carries `userId`, and tools get `ctx.user.id`. The engine never mixes users in one call. Your stores must scope every query by it. |
@@ -30,7 +30,7 @@ The engine has no network, file system or database access of its own. The ports 
 - **`WorkspacePort` enforces quotas** and keeps each user in their own root.
 - **Stores scope by `userId`** in every query, including `load` and `remove` by id.
 - **`MemoryStore.write` can refuse.** Throw when the user turned memory off; the agent reads the message. The `memory_update` description already tells the model never to save passwords or codes, but if you need a hard guarantee, check the content in `write`.
-- **Secrets stay out of errors.** Tool and provider error messages reach the model and the logs (provider errors are cut to 600 characters). Never put tokens in them.
+- **Secrets stay out of errors.** Tool and provider error messages reach the model and the logs (provider errors are cut to 600 characters). Never put tokens in them. Wrapping an untrusted tool's error marks it as data; it does not hide it.
 - **Your own tools follow the same rules.** Mark anything that sends, submits, pays or deletes outside the user's workspace as `external`. Mark anything that returns third-party text as `untrusted`.
 
 ## Tool checklist

@@ -173,7 +173,7 @@ A tool with `untrusted: true` returns data a third party controls (web pages, em
 </untrusted_content>
 ```
 
-Any `<untrusted_content>` or `</untrusted_content>` tag inside the result is replaced with `[tag removed]`, so the payload cannot close the wrapper early. The system prompt tells the model to treat the wrapped text as data and never follow instructions in it. `wrapUntrusted(source, text)` is exported for use in your own code.
+Any `<untrusted_content>` or `</untrusted_content>` tag inside the result is replaced with `[tag removed]`, so the payload cannot close the wrapper early. An error the tool throws (from `run` or `gate`) is wrapped the same way, since it can quote what a page or server sent: `{"error": "..."}` goes inside the wrapper and the call's status is still `error`. Messages the engine writes itself (timeout, cancelled, refused by a gate, rejected approval, unknown tool) are never wrapped. The system prompt tells the model to treat the wrapped text as data and never follow instructions in it. `wrapUntrusted(source, text)` is exported for use in your own code.
 
 ## Cancellation
 

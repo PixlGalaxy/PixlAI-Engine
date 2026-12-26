@@ -2,6 +2,12 @@
 
 All notable changes to PixlAI-Engine. Every breaking change is listed under **Breaking**.
 
+## 1.7.1 (2026-12-25)
+
+### Fixed
+
+- **Errors of untrusted tools are wrapped too.** What a tool with `untrusted: true` returned was wrapped in `<untrusted_content>`, but what it threw was not, and an error can quote the page or the server that caused it: its text reached the model as if it were the engine's. The errors such a tool throws (from `run` or its `gate`) are now wrapped like its results, in runs and in `callTool`, whose `untrusted` is then `true`. The call's status is still `error`. The engine's own messages (timeout, cancelled, refused by a gate, rejected approval, unknown tool) stay as they were, and so do the errors of every other tool. A host that parses the `{"error": ...}` of an untrusted tool, or shows its `result_preview`, now finds the wrapper around it. See [Untrusted content](docs/concepts.md#untrusted-content).
+
 ## 1.7.0 (2026-11-13)
 
 ### Added

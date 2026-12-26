@@ -158,6 +158,21 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}\n[truncated: ${text.length - max} more characters]` : text;
 }
 
+/** Text a tool produced (its result or what it threw), as the model gets it: wrapped when third parties control it. */
+function fromTool(tool: Tool, content: string): string {
+  return tool.untrusted ? wrapUntrusted(tool.name, content) : content;
+}
+
+/**
+ * The result of a tool that threw. A page can choose the text of an error as well as of a result, so an
+ * untrusted tool's error is wrapped too. Stopping the call (`signal`) is not the tool's text.
+ */
+function thrownBy(tool: Tool, err: unknown, signal?: AbortSignal): { content: string; untrusted: boolean } {
+  const content = stringify({ error: errorText(err) });
+  if (signal?.aborted && err === signal.reason) return { content, untrusted: false };
+  return { content: fromTool(tool, content), untrusted: Boolean(tool.untrusted) };
+}
+
 /** One tool call outside a conversation: the same context, gates, timeout and wrapping as inside a run. */
 export async function runToolOnce(input: {
   services: Services;
@@ -183,7 +198,7 @@ export async function runToolOnce(input: {
       return { status: 'error', content: stringify({ error: 'This action needs the user\'s approval and can only run inside the app.' }), untrusted: false };
     }
   } catch (err) {
-    return { status: 'error', content: stringify({ error: errorText(err) }), untrusted: false };
+    return { status: 'error', ...thrownBy(tool, err) };
   }
   const timeoutMs = tool.timeoutMs ?? limits.toolTimeoutMs;
   const toolSignal = AbortSignal.any([input.signal, AbortSignal.timeout(timeoutMs)]);
@@ -216,12 +231,13 @@ export async function runToolOnce(input: {
   };
   try {
     const value = await abortable(tool.run(args, ctx), toolSignal);
-    let content = clip(stringify(value), TOOL_RESULT_CHARS);
-    if (tool.untrusted) content = wrapUntrusted(tool.name, content);
+    const content = fromTool(tool, clip(stringify(value), TOOL_RESULT_CHARS));
     return { status: 'done', content, untrusted: Boolean(tool.untrusted) };
   } catch (err) {
-    const timedOut = toolSignal.aborted && !input.signal.aborted;
-    return { status: 'error', content: stringify({ error: timedOut ? `Timed out after ${Math.round(timeoutMs / 1000)}s` : errorText(err) }), untrusted: false };
+    if (toolSignal.aborted && !input.signal.aborted) {
+      return { status: 'error', content: stringify({ error: `Timed out after ${Math.round(timeoutMs / 1000)}s` }), untrusted: false };
+    }
+    return { status: 'error', ...thrownBy(tool, err, toolSignal) };
   }
 }
 
@@ -535,7 +551,7 @@ export async function runLoop(input: LoopInput): Promise<RunResult> {
         gate = await tool.gate(call.args, gateCtx);
       } catch (err) {
         await emit({ type: 'tool_call', call: { ...view } });
-        return finish('error', stringify({ error: errorText(err) }));
+        return finish('error', thrownBy(tool, err).content);
       }
     }
     if (typeof gate === 'object') {
@@ -620,14 +636,12 @@ export async function runLoop(input: LoopInput): Promise<RunResult> {
     };
     try {
       const value = await abortable(tool.run(call.args, ctx), toolSignal);
-      let content = clip(stringify(value), TOOL_RESULT_CHARS);
-      if (tool.untrusted) content = wrapUntrusted(tool.name, content);
-      return finish('done', content);
+      return finish('done', fromTool(tool, clip(stringify(value), TOOL_RESULT_CHARS)));
     } catch (err) {
       if (timeout.aborted && !signal.aborted) {
         return finish('error', stringify({ error: `Timed out after ${Math.round(timeoutMs / 1000)}s` }));
       }
-      return finish('error', stringify({ error: errorText(err) }));
+      return finish('error', thrownBy(tool, err, toolSignal).content);
     }
   }
 

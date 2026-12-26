@@ -112,7 +112,7 @@ const sendEmail = defineTool<{ to: string; body: string }>({
 ```
 
 - `sideEffect: 'external'`: irreversible actions outside the user's workspace. Each call creates an approval and waits.
-- `untrusted: true`: results come from third parties; they are wrapped in `<untrusted_content>` and the model is told never to follow instructions inside.
+- `untrusted: true`: results come from third parties; they (and the errors the tool throws) are wrapped in `<untrusted_content>` and the model is told never to follow instructions inside.
 - `parallelSafe: true`: read-only; neighbouring safe calls run at the same time.
 - `mainAgentOnly: true`: never offered to subagents.
 - `timeoutMs`: overrides the default 60 s for tools that legitimately take minutes.
